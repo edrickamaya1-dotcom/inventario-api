@@ -1,58 +1,25 @@
-# 📦 Inventario API
+# inventario-api
 
-API REST para controlar el inventario de un pequeño negocio: productos, entradas y salidas de stock, alertas de stock bajo y estadísticas.
-Hecha con **Node.js y Express**, con **pruebas automáticas** e **integración continua** en GitHub Actions.
-Incluye un **panel web** que consume la API.
+[![CI](https://github.com/edrickamaya1-dotcom/inventario-api/actions/workflows/ci.yml/badge.svg)](https://github.com/edrickamaya1-dotcom/inventario-api/actions/workflows/ci.yml)
 
-> *REST API for small-business inventory management, built with Node.js and Express, with automated tests and CI.*
+API REST para manejar el inventario de un negocio pequeño, como una tienda de computación o una ferretería.
+Permite registrar productos, entradas y salidas de stock, y ver qué productos están por agotarse.
 
-![CI](https://github.com/edrickamaya1-dotcom/inventario-api/actions/workflows/ci.yml/badge.svg)
+Incluye un panel web sencillo en `public/` que usa la API, para probarla sin Postman.
 
----
+![Panel web](docs/screenshot.jpg)
 
-## ✨ Funcionalidades
+## Stack
 
-- CRUD completo de productos (crear, listar, ver, actualizar y eliminar)
-- Búsqueda por nombre o SKU, filtro por categoría y por stock bajo, y ordenamiento
-- Registro de **entradas y salidas** de stock, sin permitir stock negativo
-- **Estadísticas**: valor total del inventario, unidades por categoría y productos con stock bajo
-- **Validación** de datos con mensajes de error claros y códigos HTTP correctos (400, 404, 409)
-- Manejo central de errores, incluido el JSON mal formado
-- Datos guardados en un archivo JSON, así que no necesita instalar una base de datos
-- Panel web en `public/` que usa la API con `fetch`
+- Node.js 20 o superior
+- Express 5
+- `node:test` para las pruebas, sin Jest ni Mocha
+- GitHub Actions: corre las pruebas en Node 20, 22 y 24 en cada push
 
-## 🛠️ Tecnologías
+Los datos se guardan en `data/products.json` para no tener que instalar una base de datos.
+Todo el acceso a datos está en `src/store.js`; para pasar a MySQL solo habría que reescribir ese archivo.
 
-| Área | Herramienta |
-|---|---|
-| Entorno | Node.js 20+ |
-| Framework | Express 5 |
-| Pruebas | Test runner nativo de Node (`node:test`) |
-| CI | GitHub Actions (Node 20, 22 y 24) |
-| Frontend del panel | HTML, CSS y JavaScript |
-
-## 🏗️ Arquitectura
-
-```
-src/
-├── server.js          # Punto de entrada: levanta el servidor
-├── app.js             # Configura Express (middlewares, rutas, errores)
-├── store.js           # Capa de datos (archivo JSON o memoria)
-├── validation.js      # Reglas de validación de productos
-├── routes/
-│   └── products.js    # Endpoints /api/products
-└── data/
-    └── seed.js        # Productos de ejemplo
-public/
-└── index.html         # Panel web que consume la API
-tests/
-└── products.test.js   # Pruebas de integración de la API
-```
-
-`app.js` está separado de `server.js` para poder probar la aplicación sin abrir un puerto fijo.
-`store.js` aísla el acceso a datos: si después se cambia a **MySQL**, solo hay que reemplazar ese archivo.
-
-## 🚀 Cómo ejecutarlo
+## Correr en local
 
 ```bash
 git clone https://github.com/edrickamaya1-dotcom/inventario-api.git
@@ -61,89 +28,84 @@ npm install
 npm run dev
 ```
 
-Abre **http://localhost:3000** para ver el panel, o usa la API en `http://localhost:3000/api/products`.
+El panel queda en http://localhost:3000 y la API en http://localhost:3000/api.
 
-| Script | Qué hace |
-|---|---|
-| `npm start` | Inicia el servidor |
-| `npm run dev` | Inicia el servidor y lo reinicia al guardar cambios |
-| `npm test` | Ejecuta las pruebas |
+La primera vez se crea `data/products.json` con seis productos de ejemplo. Bórralo para empezar de cero.
 
-Variables de entorno opcionales: `PORT` (por defecto `3000`) y `DATA_FILE` (ruta del archivo de datos).
+```bash
+npm test     # pruebas
+npm start    # sin recarga automática
+```
 
-## 📖 Endpoints
+Variables opcionales: `PORT` (3000 por defecto) y `DATA_FILE`.
 
-| Método | Ruta | Descripción |
+## Endpoints
+
+| Método | Ruta | |
 |---|---|---|
-| `GET` | `/api/health` | Estado del servidor |
-| `GET` | `/api/products` | Lista productos. Filtros: `search`, `category`, `lowStock=true`, `sort` (ej. `-price`) |
-| `GET` | `/api/products/stats` | Estadísticas del inventario |
-| `GET` | `/api/products/:id` | Ver un producto |
-| `POST` | `/api/products` | Crear un producto |
-| `PATCH` | `/api/products/:id` | Actualizar uno o varios campos |
-| `POST` | `/api/products/:id/movements` | Registrar entrada (`in`) o salida (`out`) de stock |
-| `DELETE` | `/api/products/:id` | Eliminar un producto |
+| GET | `/api/health` | estado del servidor |
+| GET | `/api/products` | lista; acepta `search`, `category`, `lowStock=true` y `sort` |
+| GET | `/api/products/stats` | totales, valor del inventario y unidades por categoría |
+| GET | `/api/products/:id` | un producto |
+| POST | `/api/products` | crear |
+| PATCH | `/api/products/:id` | modificar uno o más campos |
+| POST | `/api/products/:id/movements` | entrada (`in`) o salida (`out`) de stock |
+| DELETE | `/api/products/:id` | eliminar |
+
+`sort` acepta cualquier campo. Con un `-` adelante ordena de mayor a menor: `?sort=-price`.
 
 ### Ejemplos
 
-Crear un producto:
-
 ```bash
+# crear un producto (minStock es opcional, por defecto 5)
 curl -X POST http://localhost:3000/api/products \
   -H "Content-Type: application/json" \
-  -d '{"name":"Cámara web HD","sku":"CAM-001","category":"Accesorios","price":25.5,"stock":10,"minStock":3}'
-```
+  -d '{"name":"Cámara web HD","sku":"CAM-001","category":"Accesorios","price":25.5,"stock":10}'
 
-Respuesta `201 Created`:
-
-```json
-{
-  "id": "6f1c2e0a-...",
-  "createdAt": "2026-12-13T15:00:00.000Z",
-  "name": "Cámara web HD",
-  "sku": "CAM-001",
-  "category": "Accesorios",
-  "price": 25.5,
-  "stock": 10,
-  "minStock": 3
-}
-```
-
-Registrar una salida de 2 unidades:
-
-```bash
+# vender 2 unidades
 curl -X POST http://localhost:3000/api/products/<id>/movements \
   -H "Content-Type: application/json" \
   -d '{"type":"out","quantity":2}'
+
+# productos con stock bajo, el más escaso primero
+curl "http://localhost:3000/api/products?lowStock=true&sort=stock"
 ```
 
-Error de validación (`400 Bad Request`):
+### Errores
+
+Todos los errores responden con el mismo formato:
 
 ```json
-{
-  "error": "Datos inválidos.",
-  "details": ["\"price\" debe ser un número mayor o igual a 0."]
-}
+{ "error": "Datos inválidos.", "details": ["\"price\" debe ser un número mayor o igual a 0."] }
 ```
 
-## ✅ Pruebas
+- `400` datos inválidos, JSON mal formado o una salida mayor que el stock disponible
+- `404` el producto no existe
+- `409` ya hay un producto con ese SKU
 
-```bash
-npm test
+## Estructura
+
+```
+src/
+  server.js          arranca el servidor
+  app.js             arma la app de Express: middlewares, rutas y manejo de errores
+  store.js           lectura y escritura de datos
+  validation.js      reglas de validación
+  routes/products.js endpoints
+  data/seed.js       productos de ejemplo
+public/index.html    panel web
+tests/               pruebas de integración
 ```
 
-Las pruebas cubren el CRUD completo, la validación, los SKU duplicados, el JSON inválido, los movimientos de stock, los filtros y las estadísticas.
+`app.js` no llama a `listen()`. Así las pruebas levantan la app en un puerto aleatorio con datos en memoria,
+sin tocar el archivo real.
 
-## 🔮 Próximas mejoras
+## Pendiente
 
-- Guardar los datos en MySQL
+- Pasar los datos a MySQL
 - Autenticación con JWT
-- Documentación interactiva con Swagger
+- Historial de movimientos por producto
 
-## 📄 Licencia
+## Licencia
 
-[MIT](LICENSE)
-
----
-
-Hecho por **Edrick Amaya** · [GitHub](https://github.com/edrickamaya1-dotcom) · [LinkedIn](https://linkedin.com/in/edrick-xavier-amaya-iraheta-5758aa3a1)
+MIT

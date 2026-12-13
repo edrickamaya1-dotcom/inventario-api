@@ -27,6 +27,7 @@
     th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); }
     th { color:var(--muted); font-size:.85rem; font-weight:600; }
     .low { color:var(--danger); font-weight:600; }
+    .badge { font-size:.7rem; font-weight:600; text-transform:uppercase; background:#fee2e2; color:var(--danger); padding:2px 6px; border-radius:4px; margin-left:4px; }
     form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
     #msg { min-height:1.4em; margin:8px 0 0; }
     #msg.error { color:var(--danger); } #msg.ok { color:var(--ok); }
@@ -36,7 +37,7 @@
 </head>
 <body>
   <header>
-    <h1>📦 Panel de inventario</h1>
+    <h1>Inventario</h1>
     <p>Este panel consume la API REST de este proyecto (<code>/api/products</code>).</p>
   </header>
   <main>
@@ -115,7 +116,7 @@
         <tr>
           <td>${esc(p.name)}</td><td>${esc(p.sku)}</td><td>${esc(p.category)}</td>
           <td>${money(p.price)}</td>
-          <td class="${p.stock <= p.minStock ? 'low' : ''}">${p.stock}${p.stock <= p.minStock ? ' ⚠️' : ''}</td>
+          <td class="${p.stock <= p.minStock ? 'low' : ''}">${p.stock}${p.stock <= p.minStock ? ' <span class="badge">bajo</span>' : ''}</td>
           <td class="actions">
             <button class="secondary" data-id="${p.id}" data-action="in" title="Entrada de 1 unidad">+1</button>
             <button class="secondary" data-id="${p.id}" data-action="out" title="Salida de 1 unidad">−1</button>
@@ -134,7 +135,7 @@
       try {
         await request(API, { method: 'POST', body: JSON.stringify(body) });
         e.target.reset();
-        showMessage('Producto guardado ✅', 'ok');
+        showMessage('Producto guardado.', 'ok');
         refresh();
       } catch (err) { showMessage(err.message, 'error'); }
     });
