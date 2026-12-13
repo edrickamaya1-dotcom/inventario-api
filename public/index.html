@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario — Panel</title>
+  <style>
+    :root { --bg:#f5f7fb; --card:#fff; --text:#1c2333; --muted:#6b7385; --primary:#2563eb; --danger:#dc2626; --ok:#16a34a; --border:#e3e7ef; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
+    header { background:var(--primary); color:#fff; padding:20px 16px; }
+    header h1 { margin:0; font-size:1.4rem; }
+    header p { margin:4px 0 0; opacity:.85; }
+    main { max-width:1100px; margin:0 auto; padding:24px 16px; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px; margin-bottom:24px; }
+    .stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .stat span { color:var(--muted); font-size:.85rem; }
+    .stat strong { display:block; font-size:1.6rem; }
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:24px; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+    input, select, button { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--border); }
+    button { background:var(--primary); color:#fff; border:none; cursor:pointer; }
+    button.secondary { background:#eef2ff; color:var(--primary); }
+    button.danger { background:#fee2e2; color:var(--danger); }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; min-width:640px; }
+    th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-size:.85rem; font-weight:600; }
+    .low { color:var(--danger); font-weight:600; }
+    form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
+    #msg { min-height:1.4em; margin:8px 0 0; }
+    #msg.error { color:var(--danger); } #msg.ok { color:var(--ok); }
+    .actions { display:flex; gap:6px; }
+    .actions button { padding:4px 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📦 Panel de inventario</h1>
+    <p>Este panel consume la API REST de este proyecto (<code>/api/products</code>).</p>
+  </header>
+  <main>
+    <section class="stats" id="stats" aria-live="polite"></section>
+
+    <section class="panel">
+      <h2>Agregar producto</h2>
+      <form class="grid" id="createForm">
+        <input name="name" placeholder="Nombre" required />
+        <input name="sku" placeholder="SKU (ej. CAM-001)" required />
+        <input name="category" placeholder="Categoría" required />
+        <input name="price" type="number" step="0.01" min="0" placeholder="Precio" required />
+        <input name="stock" type="number" min="0" placeholder="Stock" required />
+        <input name="minStock" type="number" min="0" placeholder="Stock mínimo" />
+        <button type="submit">Guardar</button>
+      </form>
+      <p id="msg" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <input id="search" placeholder="Buscar por nombre o SKU" aria-label="Buscar" />
+        <select id="sort" aria-label="Ordenar">
+          <option value="name">Nombre (A-Z)</option>
+          <option value="-price">Precio (mayor)</option>
+          <option value="price">Precio (menor)</option>
+          <option value="stock">Stock (menor)</option>
+        </select>
+        <label><input type="checkbox" id="lowStock" /> Solo stock bajo</label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Producto</th><th>SKU</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Acciones</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API = '/api/products';
+    const money = (n) => n.toLocaleString('es-SV', { style: 'currency', currency: 'USD' });
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const msg = document.getElementById('msg');
+
+    function showMessage(text, type) {
+      msg.textContent = text;
+      msg.className = type;
+    }
+
+    async function request(url, options = {}) {
+      const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options });
+      if (res.status === 204) return null;
+      const body = await res.json();
+      if (!res.ok) throw new Error([body.error, ...(body.details || [])].join(' '));
+      return body;
+    }
+
+    async function loadStats() {
+      const s = await request(`${API}/stats`);
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><span>Productos</span><strong>${s.totalProducts}</strong></div>
+        <div class="stat"><span>Unidades</span><strong>${s.totalUnits}</strong></div>
+        <div class="stat"><span>Valor del inventario</span><strong>${money(s.inventoryValue)}</strong></div>
+        <div class="stat"><span>Con stock bajo</span><strong class="${s.lowStockCount ? 'low' : ''}">${s.lowStockCount}</strong></div>`;
+    }
+
+    async function loadProducts() {
+      const params = new URLSearchParams({
+        search: document.getElementById('search').value,
+        sort: document.getElementById('sort').value,
+        lowStock: document.getElementById('lowStock').checked,
+      });
+      const { data } = await request(`${API}?${params}`);
+      document.getElementById('rows').innerHTML = data.map((p) => `
+        <tr>
+          <td>${esc(p.name)}</td><td>${esc(p.sku)}</td><td>${esc(p.category)}</td>
+          <td>${money(p.price)}</td>
+          <td class="${p.stock <= p.minStock ? 'low' : ''}">${p.stock}${p.stock <= p.minStock ? ' ⚠️' : ''}</td>
+          <td class="actions">
+            <button class="secondary" data-id="${p.id}" data-action="in" title="Entrada de 1 unidad">+1</button>
+            <button class="secondary" data-id="${p.id}" data-action="out" title="Salida de 1 unidad">−1</button>
+            <button class="danger" data-id="${p.id}" data-action="delete">Eliminar</button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6">No hay productos que coincidan.</td></tr>';
+    }
+
+    const refresh = () => Promise.all([loadStats(), loadProducts()]).catch((e) => showMessage(e.message, 'error'));
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target));
+      const body = { name: f.name, sku: f.sku, category: f.category, price: Number(f.price), stock: Number(f.stock) };
+      if (f.minStock !== '') body.minStock = Number(f.minStock);
+      try {
+        await request(API, { method: 'POST', body: JSON.stringify(body) });
+        e.target.reset();
+        showMessage('Producto guardado ✅', 'ok');
+        refresh();
+      } catch (err) { showMessage(err.message, 'error'); }
+    });
+
+    document.getElementById('rows').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-id]');
+      if (!btn) return;
+      const { id, action } = btn.dataset;
+      try {
+        if (action === 'delete') {
+          if (!confirm('¿Eliminar este producto?')) return;
+          await request(`${API}/${id}`, { method: 'DELETE' });
+        } else {
+          await request(`${API}/${id}/movements`, { method: 'POST', body: JSON.stringify({ type: action, quantity: 1 }) });
+        }
+        showMessage('', '');
+        refresh();
+      } catch (err) { showMessage(err.message, 'error'); }
+    });
+
+    ['search', 'sort', 'lowStock'].forEach((id) => document.getElementById(id).addEventListener('input', loadProducts));
+    refresh();
+  </script>
+</body>
+</html>

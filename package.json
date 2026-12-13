@@ -1,0 +1,21 @@
+{
+  "name": "inventario-api",
+  "version": "1.0.0",
+  "description": "API REST de inventario para pequeños negocios, hecha con Node.js y Express.",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "keywords": ["api", "rest", "express", "nodejs", "inventario"],
+  "author": "Edrick Xavier Amaya Iraheta",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
